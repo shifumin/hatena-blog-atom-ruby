@@ -46,6 +46,29 @@ RSpec.describe HatenaBlogFetcher::CLI do
         expect(output).to include("投稿日時: 2024-01-01 12:00:00")
         expect(output).to include("Test Content")
       end
+
+      it "outputs 予約投稿: no and an empty 更新日時 line for a plain entry" do
+        output = capture_stdout { cli.run(["https://example.com/entry/test"]) }
+        expect(output).to match(/^予約投稿: no$/)
+        expect(output).to match(/^更新日時: $/)
+      end
+    end
+
+    context "with a scheduled draft" do
+      let(:entry_data) do
+        {
+          title: "Scheduled", content: "Body", published: "2026-11-15 10:00:00",
+          url: "https://example.com/entry/test", categories: [], draft: true,
+          scheduled: true, updated: "2026-11-15T20:00:00+09:00", entry_id: "1"
+        }
+      end
+
+      it "outputs 予約投稿: yes and the raw <updated> value as 更新日時" do
+        output = capture_stdout { cli.run(["https://example.com/entry/test"]) }
+        expect(output).to match(/^状態: 下書き$/)
+        expect(output).to match(/^予約投稿: yes$/)
+        expect(output).to match(/^更新日時: 2026-11-15T20:00:00\+09:00$/)
+      end
     end
 
     context "with --raw option" do

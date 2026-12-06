@@ -42,8 +42,15 @@ class HatenaBlogFetcher
   # @return [Hash] 記事データ
   # @option return [String] :title 記事タイトル
   # @option return [String] :content 記事本文（Markdown）
-  # @option return [String] :published 投稿日時（YYYY-MM-DD HH:MM:SS形式）
+  # @option return [String] :published 作成日時（<published>、YYYY-MM-DD HH:MM:SS形式）。
+  #   日付ベースURLではURLから組み立てた見かけ上の日時
   # @option return [String] :url 記事URL
+  # @option return [Array<String>] :categories カテゴリの配列
+  # @option return [Boolean] :draft 下書きの場合true
+  # @option return [Boolean] :scheduled 予約投稿（app:control/hatenablog:scheduled が yes）の場合true
+  # @option return [String, nil] :updated 投稿日時（<updated> の値そのまま、ISO8601形式）。
+  #   updater の --updated で設定する日時で、予約投稿では公開予定時刻
+  # @option return [String] :entry_id エントリID
   # @raise [RuntimeError] 記事が見つからない場合
   # @raise [RuntimeError] APIリクエストが失敗した場合
   def fetch_entry(entry_url)
