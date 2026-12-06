@@ -176,7 +176,7 @@ ruby hatena_blog_updater.rb [OPTIONS]
 | `-c, --categories CATEGORIES` | Categories (comma-separated) |
 | `--updated DATETIME` | Publication datetime (ISO8601 format) |
 | `--preserve` | Preserve existing categories/datetime when not specified |
-| `--scheduled` | Keep the entry as a scheduled draft (`hatenablog:scheduled`); the publish time comes from `--updated`, or from the existing entry with `--preserve`. Cannot be combined with `-p` |
+| `--scheduled` | Schedule the draft (`hatenablog:scheduled`); the publish time comes from `--updated`, or from the existing entry with `--preserve`. Cannot be combined with `-p`. Without it, an existing schedule is kept as is |
 | `-h, --help` | Display help message |
 
 #### Examples
@@ -201,7 +201,7 @@ ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f conten
 ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
   --preserve
 
-# Update a scheduled draft without unscheduling it
+# Schedule a draft (or reschedule it)
 ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
   --updated "2024-01-01T20:00:00+09:00" --scheduled
 ```

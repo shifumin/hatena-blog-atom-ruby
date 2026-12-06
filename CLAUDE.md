@@ -89,7 +89,7 @@ mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --
 # Preserve existing categories AND publication datetime when not explicitly given
 mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --preserve
 
-# Keep a scheduled draft scheduled (publish time from --updated, or from the existing entry with --preserve)
+# Schedule (or reschedule) a draft (publish time from --updated, or from the existing entry with --preserve)
 mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --updated "2024-01-01T20:00:00+09:00" --scheduled
 ```
 
@@ -105,7 +105,7 @@ Updater CLI options:
 | `-c, --categories CATEGORIES` | Comma-separated categories. When given, replaces existing categories; the new value wins over `--preserve` |
 | `--updated DATETIME` | Publication datetime (ISO 8601). When given, overrides existing datetime; the new value wins over `--preserve` |
 | `--preserve` | For each of `categories` / `updated` *not* explicitly passed on the CLI, fetch the existing entry and reuse its value. Explicitly passed `-c` / `--updated` always take precedence |
-| `--scheduled` | Send `app:control/hatenablog:scheduled=yes` so a scheduled draft stays scheduled (`<updated>` is the publish time). Requires `--updated` or `--preserve`; rejected with `-p`. **Without it, the request carries no scheduled flag, so updating a scheduled draft can unschedule it** |
+| `--scheduled` | Send `app:control/hatenablog:scheduled=yes` to schedule the draft (or reschedule it) for `<updated>`. Requires `--updated` or `--preserve`; rejected with `-p`. Without it, no scheduled flag is sent and the current schedule state is kept; the updater has no way to unschedule |
 
 Combination rules (Updater):
 
@@ -194,6 +194,7 @@ Each `CLI` class follows the same internal layout: `parse_options` → `create_o
 - Authentication: WSSE (X-WSSE header)
 - Request/Response format: Atom XML
 - Content type: text/x-markdown
+- Scheduled posts (`app:control/hatenablog:scheduled`, checked against the live API in 2026-12): on PUT, `yes` schedules a draft for `<updated>`, omitting the element keeps the current state, and only an explicit `no` unschedules. The official docs describe the element for POST only.
 
 ## Development Notes
 
