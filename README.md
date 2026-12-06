@@ -108,9 +108,11 @@ ruby hatena_blog_fetcher.rb -t https://example.hatenablog.com/entry/2024/01/01/1
 タイトル: サンプル記事タイトル
 投稿日時: 2024-01-01 12:34:56
 URL: https://example.hatenablog.com/entry/2024/01/01/123456
+エントリID: 13574176438046791234
 カテゴリ: Ruby, API
-下書き: no
-エントリーID: 13574176438046791234
+状態: 公開済み
+予約投稿: no
+更新日時: 2024-01-01T12:34:56+09:00
 ============================================================
 本文（Markdown）:
 ------------------------------------------------------------
@@ -119,6 +121,13 @@ URL: https://example.hatenablog.com/entry/2024/01/01/123456
 本文のMarkdownコンテンツ
 ============================================================
 ```
+
+Header fields:
+
+- `投稿日時`: the Atom `<published>` value (for date-based URLs, the datetime derived from the URL). This is what `-d` prints.
+- `状態`: `下書き` (draft) or `公開済み` (published).
+- `予約投稿`: `yes` when the entry is a scheduled draft (`app:control/hatenablog:scheduled` is `yes`), otherwise `no`.
+- `更新日時`: the raw Atom `<updated>` value (ISO8601). This is the datetime set by the updater's `--updated`, and the scheduled publish time for scheduled drafts. Empty when the element is missing.
 
 ### Poster
 
@@ -167,6 +176,7 @@ ruby hatena_blog_updater.rb [OPTIONS]
 | `-c, --categories CATEGORIES` | Categories (comma-separated) |
 | `--updated DATETIME` | Publication datetime (ISO8601 format) |
 | `--preserve` | Preserve existing categories/datetime when not specified |
+| `--scheduled` | Keep the entry as a scheduled draft (`hatenablog:scheduled`); the publish time comes from `--updated`, or from the existing entry with `--preserve`. Cannot be combined with `-p` |
 | `-h, --help` | Display help message |
 
 #### Examples
@@ -190,6 +200,10 @@ ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f conten
 # Update while preserving existing categories and datetime
 ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
   --preserve
+
+# Update a scheduled draft without unscheduling it
+ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
+  --updated "2024-01-01T20:00:00+09:00" --scheduled
 ```
 
 ## API Reference

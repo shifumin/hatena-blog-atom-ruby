@@ -57,7 +57,11 @@ Fetcher CLI options:
 | `-u, --url` | Output URL only |
 | `-h, --help` | Display help message |
 
-Without any of `-r`/`-t`/`-d`/`-u`, the full formatted entry (title / datetime / URL / categories / draft status / entry ID / Markdown body) is printed.
+Without any of `-r`/`-t`/`-d`/`-u`, the full formatted entry is printed: header lines `タイトル:` / `投稿日時:` / `URL:` / `エントリID:` / `カテゴリ:` / `状態:` / `予約投稿:` / `更新日時:`, then the Markdown body. External scripts (e.g. a `post.sh` wrapper) grep these header labels, so treat them as a stable interface.
+
+- `投稿日時:` is the Atom `<published>` value (creation time; for date-based URLs, derived from the URL). `-d` prints the same value.
+- `予約投稿:` is `yes` when `app:control/hatenablog:scheduled` is `yes`, else `no`.
+- `更新日時:` is the raw Atom `<updated>` value (ISO 8601) — the datetime the updater's `--updated` sets, and the publish time of a scheduled draft. Empty when missing.
 
 #### Poster (create new entries)
 ```bash
@@ -84,6 +88,9 @@ mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --
 
 # Preserve existing categories AND publication datetime when not explicitly given
 mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --preserve
+
+# Keep a scheduled draft scheduled (publish time from --updated, or from the existing entry with --preserve)
+mise exec -- ruby hatena_blog_updater.rb -i ENTRY_ID -t "Title" -f content.md --updated "2024-01-01T20:00:00+09:00" --scheduled
 ```
 
 Updater CLI options:
@@ -98,6 +105,7 @@ Updater CLI options:
 | `-c, --categories CATEGORIES` | Comma-separated categories. When given, replaces existing categories; the new value wins over `--preserve` |
 | `--updated DATETIME` | Publication datetime (ISO 8601). When given, overrides existing datetime; the new value wins over `--preserve` |
 | `--preserve` | For each of `categories` / `updated` *not* explicitly passed on the CLI, fetch the existing entry and reuse its value. Explicitly passed `-c` / `--updated` always take precedence |
+| `--scheduled` | Send `app:control/hatenablog:scheduled=yes` so a scheduled draft stays scheduled (`<updated>` is the publish time). Requires `--updated` or `--preserve`; rejected with `-p`. **Without it, the request carries no scheduled flag, so updating a scheduled draft can unschedule it** |
 
 Combination rules (Updater):
 
@@ -159,7 +167,7 @@ All three classes validate `HATENA_ID` / `HATENA_BLOG_ID` / `HATENA_API_KEY` in 
 
 #### HatenaBlogFetcher class
 Fetches blog entries from the API:
-- `fetch_entry(url)`: Fetches a single entry by URL. Returns a `Hash` with keys `:title`, `:content`, `:published`, `:url`, `:categories`, `:draft`, `:entry_id`.
+- `fetch_entry(url)`: Fetches a single entry by URL. Returns a `Hash` with keys `:title`, `:content`, `:published`, `:url`, `:categories`, `:draft`, `:scheduled`, `:updated`, `:entry_id`.
 - `find_entry_by_date(date, time)`: Searches entries by date/time with pagination, returns the matched `entry` element or `nil`.
 
 #### HatenaBlogPoster class
@@ -168,7 +176,7 @@ Posts new blog entries:
 
 #### HatenaBlogUpdater class
 Updates existing blog entries:
-- `update_entry(entry_url_or_id:, title:, content:, draft: false, categories: [], updated: nil, preserve: false)`: Updates an existing entry. Returns a `Hash` with keys `:title`, `:url`, `:edit_url`, `:published`. Raises `RuntimeError` if the entry is not found or the API request fails.
+- `update_entry(entry_url_or_id:, title:, content:, draft: false, categories: [], updated: nil, preserve: false, scheduled: false)`: Updates an existing entry. Returns a `Hash` with keys `:title`, `:url`, `:edit_url`, `:published`. Raises `RuntimeError` if the entry is not found or the API request fails. Raises `ArgumentError` before any request when `scheduled: true` is combined with `draft: false`, or when no publish time is resolved (no `updated` and nothing preserved) — otherwise the entry would be scheduled for the current time.
 - `fetch_existing_entry(entry_id)`: Fetches existing entry for preserve mode. Returns a `Hash` with keys `:categories` (`Array<String>`) and `:updated` (`String`, ISO 8601).
 - Supports entry ID, entry URL, and date-based URL formats.
 - `preserve: true` only fills in `categories` / `updated` when the caller did NOT pass them; explicit values always win (see "Combination rules" above).
