@@ -8,7 +8,7 @@ Ruby scripts for fetching, posting, and updating blog entries on Hatena Blog usi
 
 ### Fetcher (`hatena_blog_fetcher.rb`)
 - Fetch blog posts by URL (date-based, entry ID, or edit URL format)
-- Extract metadata: title, content, categories, draft status, entry ID
+- Extract metadata: title, content, categories, draft/scheduled status, updated datetime, entry ID
 - Multiple output formats (full, raw markdown, title, datetime, URL)
 - Date-based URL search prefers URL-exact match; falls back to ±1 hour time tolerance with a stderr warning
 
@@ -17,9 +17,9 @@ Ruby scripts for fetching, posting, and updating blog entries on Hatena Blog usi
 - Draft/publish mode support
 
 ### Updater (`hatena_blog_updater.rb`)
-- Update existing blog entries by ID or URL
+- Update existing blog entries by ID or URL (date-based, entry ID, or edit URL)
 - Preserve or modify categories and publication datetime
-- Draft/publish mode support
+- Draft, publish, and scheduled draft (`--scheduled`) support
 
 ## Prerequisites
 
@@ -41,7 +41,26 @@ mise exec -- bundle install
 
 ## Configuration
 
-Set the following environment variables:
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `HATENA_ID` | Your Hatena ID | `your-hatena-id` |
+| `HATENA_BLOG_ID` | Your blog domain | `your-subdomain.hatenablog.com` |
+| `HATENA_API_KEY` | API key from blog settings | (see below) |
+
+### With mise (recommended)
+
+`mise.toml` defines placeholder `[env]` values that override shell `export`s when running through `mise`. Put your real credentials in `mise.local.toml` (gitignored):
+
+```toml
+[env]
+HATENA_ID = "your-hatena-id"
+HATENA_BLOG_ID = "your-subdomain.hatenablog.com"
+HATENA_API_KEY = "your-api-key"
+```
+
+### Without mise
+
+Export the environment variables in your shell:
 
 ```bash
 export HATENA_ID='your-hatena-id'
@@ -49,20 +68,16 @@ export HATENA_BLOG_ID='your-subdomain.hatenablog.com'
 export HATENA_API_KEY='your-api-key'
 ```
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `HATENA_ID` | Your Hatena ID | `your-hatena-id` |
-| `HATENA_BLOG_ID` | Your blog domain | `your-subdomain.hatenablog.com` |
-| `HATENA_API_KEY` | API key from blog settings | (see below) |
-
 ### Obtaining Your API Key
 
 1. Log in to Hatena Blog
 2. Go to: `https://blog.hatena.ne.jp/{HATENA_ID}/{BLOG_ID}/config/detail`
-3. Scroll to "AtomPub" section
+3. Scroll to the "AtomPub" section
 4. Click "APIキーを表示" (Show API Key)
 
 ## Usage
+
+> If you use `mise` without shell activation, prefix `ruby` commands below with `mise exec --`.
 
 ### Fetcher
 
@@ -127,7 +142,7 @@ Header fields:
 - `投稿日時`: the Atom `<published>` value (for date-based URLs, the datetime derived from the URL). This is what `-d` prints.
 - `状態`: `下書き` (draft) or `公開済み` (published).
 - `予約投稿`: `yes` when the entry is a scheduled draft (`app:control/hatenablog:scheduled` is `yes`), otherwise `no`.
-- `更新日時`: the raw Atom `<updated>` value (ISO8601). This is the datetime set by the updater's `--updated`, and the scheduled publish time for scheduled drafts. Empty when the element is missing.
+- `更新日時`: the raw Atom `<updated>` value (ISO 8601). This is the datetime set by the updater's `--updated`, and the scheduled publish time for scheduled drafts. Empty when the element is missing.
 
 ### Poster
 
@@ -172,11 +187,11 @@ ruby hatena_blog_updater.rb [OPTIONS]
 | `-i, --id ID` | Entry ID (mutually exclusive with `-u`) |
 | `-t, --title TITLE` | Article title (required) |
 | `-f, --file FILE` | Markdown file path (required) |
-| `-p, --publish` | Publish immediately (default: draft) |
-| `-c, --categories CATEGORIES` | Categories (comma-separated) |
-| `--updated DATETIME` | Publication datetime (ISO8601 format) |
-| `--preserve` | Preserve existing categories/datetime when not specified |
-| `--scheduled` | Schedule the draft (`hatenablog:scheduled`); the publish time comes from `--updated`, or from the existing entry with `--preserve`. Cannot be combined with `-p`. Without it, an existing schedule is kept as is |
+| `-p, --publish` | Publish the entry. Without `-p`, the entry is saved as a draft even if it was previously published |
+| `-c, --categories CATEGORIES` | Categories (comma-separated). Replaces existing categories; takes precedence over `--preserve` |
+| `--updated DATETIME` | Publication datetime (ISO 8601 format). Overrides existing datetime; takes precedence over `--preserve` |
+| `--preserve` | Reuse existing categories and/or datetime when not explicitly passed. Without `--preserve`, omitted categories are cleared and omitted datetime is overwritten with the current time |
+| `--scheduled` | Schedule or reschedule a draft (`hatenablog:scheduled=yes`) for the datetime from `--updated` or `--preserve`. Cannot be combined with `-p`. Without it, an existing schedule state is kept as is |
 | `-h, --help` | Display help message |
 
 #### Examples
@@ -193,7 +208,7 @@ ruby hatena_blog_updater.rb -u https://example.hatenablog.com/entry/2024/01/01/1
 ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
   -p -c "Ruby,API"
 
-# Preserve publication datetime
+# Set publication datetime explicitly
 ruby hatena_blog_updater.rb -i 13574176438046791234 -t "Updated Title" -f content.md \
   --updated "2024-01-01T12:34:56+09:00"
 
