@@ -230,10 +230,18 @@ RSpec.describe HatenaBlogUpdater::CLI do
         end
       end
 
-      it "exits with error without --updated" do
+      it "exits with error without --updated or --preserve" do
         expect do
           cli.run(["-i", entry_id, "-t", "T", "-f", temp_file.path, "--scheduled"])
         end.to output(/--scheduled/).to_stderr.and raise_error(SystemExit)
+      end
+
+      it "calls update_entry with scheduled: true and preserve: true when --preserve replaces --updated" do
+        expect_any_instance_of(HatenaBlogUpdater).to receive(:update_entry)
+          .with(hash_including(draft: true, updated: nil, preserve: true, scheduled: true))
+          .and_return(update_result)
+
+        capture_stdout { cli.run(["-i", entry_id, "-t", "T", "-f", temp_file.path, "--preserve", "--scheduled"]) }
       end
 
       it "exits with error together with --publish" do

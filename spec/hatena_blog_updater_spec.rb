@@ -109,6 +109,17 @@ RSpec.describe HatenaBlogUpdater do
         expect(WebMock).to(have_requested(:put, entry_api_url)
           .with { |req| !req.body.include?("scheduled") })
       end
+
+      it "raises ArgumentError without sending when draft is false" do
+        expect { perform_update(draft: false, updated: "2030-01-01T20:00:00+09:00", scheduled: true) }
+          .to raise_error(ArgumentError, /draft/)
+        expect(WebMock).not_to have_requested(:put, entry_api_url)
+      end
+
+      it "raises ArgumentError without sending when updated is not given" do
+        expect { perform_update(draft: true, scheduled: true) }.to raise_error(ArgumentError, /updated/)
+        expect(WebMock).not_to have_requested(:put, entry_api_url)
+      end
     end
 
     context "when updating with categories" do
@@ -447,6 +458,15 @@ RSpec.describe HatenaBlogUpdater do
         perform_update(preserve: false)
 
         expect(WebMock).not_to(have_requested(:get, entry_api_url))
+      end
+
+      it "keeps the existing updated datetime as the schedule time when scheduled without updated" do
+        perform_update(preserve: true, draft: true, scheduled: true)
+
+        expect(WebMock).to(have_requested(:put, entry_api_url).with do |req|
+          req.body.include?("<hatenablog:scheduled>yes</hatenablog:scheduled>") &&
+            req.body.include?("<updated>2024-06-15T10:30:00+09:00</updated>")
+        end)
       end
     end
   end

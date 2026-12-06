@@ -51,16 +51,21 @@ class HatenaBlogUpdater
   # @param categories [Array<String>] カテゴリ（タグ）の配列（デフォルト: []）
   # @param updated [String, nil] 投稿日時（ISO8601形式、nilの場合は現在時刻）
   # @param preserve [Boolean] 未指定のカテゴリ・投稿日時を既存値で保持するか（デフォルト: false）
-  # @param scheduled [Boolean] 予約投稿として送るか（デフォルト: false）。draft: true と updated（公開予定時刻）を併せて指定する
+  # @param scheduled [Boolean] 予約投稿として送るか（デフォルト: false）。draft: true が必要で、
+  #   公開予定時刻は updated（preserve: true なら既存の updated でも可）で決まる
   # @return [Hash] 更新結果
   # @option return [String] :title 記事タイトル
   # @option return [String] :url 記事URL
   # @option return [String] :edit_url 編集画面URL
   # @option return [String] :published 投稿日時
+  # @raise [ArgumentError] scheduled: true で draft: false、または公開予定時刻が決まらない場合
   # @raise [RuntimeError] 記事が見つからない場合
   # @raise [RuntimeError] APIリクエストが失敗した場合
   def update_entry(entry_url_or_id:, title:, content:, draft: false, categories: [], updated: nil, preserve: false,
                    scheduled: false)
+    # 公開記事への予約指定ははてな側で無視されるので、黙って送らずに止める
+    raise ArgumentError, "予約投稿（scheduled）は下書き（draft: true）でのみ指定できます" if scheduled && !draft
+
     entry_id = resolve_entry_id(entry_url_or_id)
 
     # --preserve 指定時、既存情報を取得してマージ
@@ -69,6 +74,9 @@ class HatenaBlogUpdater
       categories = existing[:categories] if categories.empty?
       updated ||= existing[:updated]
     end
+
+    # updated が無いと現在時刻で送られ、予約のつもりが即時公開になる
+    raise ArgumentError, "予約投稿（scheduled）には公開予定時刻（updated）が必要です" if scheduled && updated.nil?
 
     entry_api_url = "#{api_endpoint}/#{entry_id}"
 
@@ -690,7 +698,7 @@ class HatenaBlogUpdater
         options[:preserve] = true
       end
 
-      opts.on("--scheduled", "予約投稿として送る（下書きのまま、--updated を公開予定時刻にする）") do
+      opts.on("--scheduled", "予約投稿として送る（下書きのまま、--updated か --preserve で引き継いだ日時を公開予定時刻にする）") do
         options[:scheduled] = true
       end
     end
@@ -710,19 +718,19 @@ class HatenaBlogUpdater
 
       errors << "タイトル（-t）は必須です" unless options[:title]
       errors << "ファイル（-f）は必須です" unless options[:file]
-      errors << "--scheduled は --updated（公開予定時刻）が必要で、-p とは併用できません" if invalid_schedule?(options)
+      errors << "--scheduled は --updated か --preserve が必要で、-p とは併用できません" if invalid_schedule?(options)
 
       return if errors.empty?
 
       raise ArgumentError, errors.join("\n")
     end
 
-    # --scheduled の指定が不正か（公開予定時刻が無い、または公開指定と併用）
+    # --scheduled の指定が不正か（公開予定時刻の指定も引き継ぎも無い、または公開指定と併用）
     #
     # @param options [Hash] パースされたオプション
     # @return [Boolean]
     def invalid_schedule?(options)
-      options[:scheduled] && (options[:updated].nil? || options[:publish])
+      options[:scheduled] && ((options[:updated].nil? && !options[:preserve]) || options[:publish])
     end
 
     # ファイルから本文を読み込む
